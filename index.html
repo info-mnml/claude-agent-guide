@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude Code 自律エージェント構築ガイド</title>
+  <style>
+    /* ===== Reset & Base ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --white: #ffffff;
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --border: #d0d7de;
+      --border-light: #e8ecf0;
+      --text: #1f2328;
+      --text-muted: #656d76;
+      --text-light: #8c959f;
+      --accent: #0969da;
+      --accent-light: #ddf4ff;
+      --accent-border: #54aeff;
+      --green: #1a7f37;
+      --green-light: #dafbe1;
+      --green-border: #4ac26b;
+      --orange: #9a6700;
+      --orange-light: #fff8c5;
+      --orange-border: #d4a72c;
+      --red: #cf222e;
+      --red-light: #ffebe9;
+      --red-border: #ff8182;
+      --purple: #8250df;
+      --purple-light: #fbefff;
+      --radius: 8px;
+      --radius-lg: 12px;
+      --shadow-sm: 0 1px 3px rgba(31,35,40,0.08);
+      --shadow: 0 3px 12px rgba(31,35,40,0.10);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      font-size: 15px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    p { margin-bottom: 0.75rem; }
+    h2, h3, h4 { line-height: 1.3; }
+
+    /* ===== Code ===== */
+    code {
+      font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
+      font-size: 0.85em;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      color: #e03e2d;
+    }
+    pre {
+      background: #f6f8fa;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.25rem;
+      overflow-x: auto;
+      position: relative;
+      margin: 1rem 0;
+    }
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 0.83rem;
+      color: var(--text);
+    }
+    .copy-btn {
+      position: absolute;
+      top: 8px; right: 10px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      padding: 3px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .copy-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* ===== Header ===== */
+    header {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    .logo-mark {
+      background: var(--accent);
+      color: #fff;
+      width: 28px; height: 28px;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+    nav { display: flex; gap: 1.25rem; }
+    nav a {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 4px 0;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    nav a:hover { color: var(--text); text-decoration: none; border-bottom-color: var(--border); }
+
+    /* ===== Hero ===== */
+    .hero {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 4rem 2rem 3.5rem;
+    }
+    .hero-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-light);
+      border: 1px solid var(--accent-border);
+      border-radius: 100px;
+      padding: 3px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 1.25rem;
+    }
+    .hero h1 {
+      font-size: clamp(1.75rem, 4vw, 2.75rem);
+      font-weight: 800;
+      line-height: 1.25;
+      margin-bottom: 1rem;
+      color: var(--text);
+    }
+    .hero h1 span { color: var(--accent); }
+    .hero-lead {
+      font-size: 1rem;
+      color: var(--text-muted);
+      max-width: 620px;
+      margin-bottom: 2rem;
+      line-height: 1.75;
+    }
+    .hero-cta { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0.55rem 1.25rem;
+      border-radius: var(--radius);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      border: 1px solid transparent;
+    }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover { background: #0860ca; text-decoration: none; }
+    .btn-secondary { background: var(--white); color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { background: var(--bg); text-decoration: none; }
+
+    /* ===== Main Layout ===== */
+    .main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2.5rem 2rem;
+    }
+
+    /* ===== Section ===== */
+    .section { margin-bottom: 3rem; }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 2px solid var(--border-light);
+    }
+    .section-num {
+      background: var(--accent);
+      color: #fff;
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .section-num.green { background: var(--green); }
+    .section-num.purple { background: var(--purple); }
+    .section-num.orange { background: var(--orange); }
+    .section-title-wrap {}
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+    .section-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* ===== Overview Cards ===== */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .overview-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .overview-card-head {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.6rem;
+    }
+    .level-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-blue { background: var(--accent); }
+    .dot-green { background: var(--green); }
+    .dot-purple { background: var(--purple); }
+    .overview-card h3 { font-size: 0.95rem; font-weight: 700; }
+    .overview-card p { font-size: 0.85rem; color: var(--text-muted); margin: 0; line-height: 1.6; }
+
+    /* ===== Content Card ===== */
+    .content-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem 2rem;
+      margin-bottom: 1.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .content-card h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .content-card h4 {
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin: 1.25rem 0 0.5rem;
+      color: var(--text);
+    }
+    .content-card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 0.75rem;
+    }
+    .content-card p:last-child { margin-bottom: 0; }
+
+    /* ===== Callout ===== */
+    .callout {
+      border-radius: var(--radius);
+      padding: 0.9rem 1.1rem;
+      margin: 1rem 0;
+      display: flex;
+      gap: 0.7rem;
+      font-size: 0.875rem;
+      line-height: 1.6;
+    }
+    .callout-warn { background: var(--orange-light); border: 1px solid var(--orange-border); }
+    .callout-info { background: var(--accent-light); border: 1px solid var(--accent-border); }
+    .callout-success { background: var(--green-light); border: 1px solid var(--green-border); }
+    .callout-danger { background: var(--red-light); border: 1px solid var(--red-border); }
+    .callout-icon { flex-shrink: 0; font-size: 1rem; margin-top: 1px; }
+    .callout-body { color: var(--text); }
+    .callout-body strong { color: var(--text); }
+
+    /* ===== Table ===== */
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 0.65rem 1rem;
+      text-align: left;
+      font-weight: 600;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    td {
+      border: 1px solid var(--border);
+      padding: 0.7rem 1rem;
+      vertical-align: top;
+      color: var(--text);
+    }
+    tr:nth-child(even) td { background: #fafbfc; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 100px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-danger { background: var(--red-light); color: var(--red); border: 1px solid var(--red-border); }
+    .badge-safe { background: var(--green-light); color: var(--green); border: 1px solid var(--green-border); }
+
+    /* ===== Architecture ===== */
+    .arch-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      margin: 1rem 0;
+    }
+    .arch-title {
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 1.5rem;
+    }
+    .arch-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .arch-node {
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.65rem 1.1rem;
+      text-align: center;
+      min-width: 150px;
+    }
+    .arch-node.type-orch { border-color: var(--purple); }
+    .arch-node.type-db { border-color: var(--orange-border); }
+    .arch-node.type-worker { border-color: var(--green-border); }
+    .arch-node-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .arch-node-name { font-size: 0.875rem; font-weight: 700; color: var(--text); }
+    .arch-node-desc { font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; }
+    .arch-arrow { color: var(--text-muted); font-size: 1.1rem; }
+    .arch-workers { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
+
+    /* ===== Roadmap ===== */
+    .roadmap { position: relative; padding-left: 2.25rem; }
+    .roadmap::before {
+      content: '';
+      position: absolute;
+      left: 13px; top: 8px; bottom: 8px;
+      width: 2px;
+      background: var(--border);
+    }
+    .roadmap-step { position: relative; margin-bottom: 2rem; }
+    .roadmap-dot {
+      position: absolute;
+      left: -2.25rem;
+      top: 4px;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      border: 2px solid var(--white);
+      box-shadow: 0 0 0 2px var(--border);
+    }
+    .roadmap-step:nth-child(1) .roadmap-dot { background: var(--accent); box-shadow: 0 0 0 2px var(--accent-border); }
+    .roadmap-step:nth-child(2) .roadmap-dot { background: var(--purple); box-shadow: 0 0 0 2px #c297f5; }
+    .roadmap-step:nth-child(3) .roadmap-dot { background: var(--green); box-shadow: 0 0 0 2px var(--green-border); }
+    .roadmap-step-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 100px;
+      margin-bottom: 0.4rem;
+    }
+    .tag-step1 { background: var(--accent-light); color: var(--accent); border: 1px solid var(--accent-border); }
+    .tag-step2 { background: var(--purple-light); color: var(--purple); border: 1px solid #c297f5; }
+    .tag-step3 { background: var(--green-light); color: var(--green); border: 1px solid var(--green-border); }
+    .roadmap-step h3 { font-size: 1rem; font-weight: 700; margin-bottom: 0.6rem; }
+    .roadmap-step ul { list-style: none; padding: 0; }
+    .roadmap-step ul li {
+      padding: 0.3rem 0 0.3rem 1.25rem;
+      position: relative;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+    .roadmap-step ul li::before {
+      content: '→';
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-size: 0.8rem;
+    }
+
+    /* ===== Resources ===== */
+    .resource-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 0.875rem;
+    }
+    .resource-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      display: flex;
+      gap: 0.75rem;
+      align-items: flex-start;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      box-shadow: var(--shadow-sm);
+    }
+    .resource-card:hover { border-color: var(--accent); box-shadow: var(--shadow); text-decoration: none; }
+    .resource-icon { font-size: 1.3rem; flex-shrink: 0; margin-top: 1px; }
+    .resource-source {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .resource-title { font-size: 0.875rem; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+    .resource-desc { font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; }
+
+    /* ===== Intro Text ===== */
+    .intro-box {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .intro-box p { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+    .intro-box p:last-child { margin-bottom: 0; }
+
+    /* ===== Divider ===== */
+    .divider { border: none; border-top: 1px solid var(--border-light); margin: 0; }
+
+    /* ===== Footer ===== */
+    footer {
+      background: var(--white);
+      border-top: 1px solid var(--border);
+      padding: 1.75rem 2rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+    footer p + p { margin-top: 0.25rem; }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 640px) {
+      nav { display: none; }
+      .hero { padding: 2.5rem 1.25rem 2rem; }
+      .main { padding: 1.5rem 1.25rem; }
+      .content-card { padding: 1.25rem; }
+      .arch-row { flex-direction: column; }
+      .arch-arrow { transform: rotate(90deg); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== Header ===== -->
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-mark">CC</div>
+      Claude Code 自律エージェントガイド
+    </div>
+    <nav>
+      <a href="#overview">概要</a>
+      <a href="#level1">レベル1</a>
+      <a href="#level2">レベル2</a>
+      <a href="#level3">レベル3</a>
+      <a href="#roadmap">ロードマップ</a>
+      <a href="#resources">参考資料</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== Hero ===== -->
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-badge">📋 チーム向け実践ガイド — 2026年3月版</div>
+    <h1><span>深夜に動き、</span><br>朝には完成している</h1>
+    <p class="hero-lead">
+      Claude Code を使って「人間の確認なしに自律的に開発を進めるエージェント」を構築するための、段階的なベストプラクティス集です。公式ドキュメント・Qiita・Zenn・Note・YouTube・GitHub など多数の情報源を横断調査してまとめました。
+    </p>
+    <div class="hero-cta">
+      <a href="#overview" class="btn btn-primary">▶ ガイドを読む</a>
+      <a href="#roadmap" class="btn btn-secondary">ロードマップを見る</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Main ===== -->
+<div class="main">
+
+  <!-- ===== はじめに ===== -->
+  <div class="intro-box">
+    <p><strong>このガイドについて：</strong> 「確認が多すぎてなかなか進まない」「深夜に自動で開発を進め、朝には成果物が完成している状態にしたい」という課題に対して、Claude Code を使った自律開発の実現手法を体系的にまとめています。</p>
+    <p>これは AI 開発の分野で「ヒューマン・イン・ザ・ループ（Human-in-the-Loop）」からの脱却を目指す動きと一致します。本ガイドでは、段階的に自律化レベルを高めていくための実践的なロードマップを提示します。</p>
+  </div>
+
+  <!-- ===== Overview ===== -->
+  <section class="section" id="overview">
+    <div class="section-header">
+      <div class="section-num">0</div>
+      <div class="section-title-wrap">
+        <div class="section-label">Overview</div>
+        <div class="section-title">3段階の自律化ロードマップ</div>
+      </div>
+    </div>
+
+    <div class="overview-grid">
+      <div class="overview-card">
+        <div class="overview-card-head">
+          <div class="level-dot dot-blue"></div>
+          <h3>レベル1 — 基本的な自律実行</h3>
+        </div>
+        <p>非対話モード（<code>-p</code>フラグ）と権限の自動承認（<code>--allowedTools</code>）で都度の確認をなくします。<code>CLAUDE.md</code> でエージェントの挙動を事前定義します。</p>
+      </div>
+      <div class="overview-card">
+        <div class="overview-card-head">
+          <div class="level-dot dot-green"></div>
+          <h3>レベル2 — マルチエージェント化</h3>
+        </div>
+        <p>オーケストレーターが司令塔となり、複数のワーカーエージェントが並列でタスクを処理します。Agent Teams・AutoForge が代表的なアプローチです。</p>
+      </div>
+      <div class="overview-card">
+        <div class="overview-card-head">
+          <div class="level-dot dot-purple"></div>
+          <h3>レベル3 — ワークフロー統合</h3>
+        </div>
+        <p>Hooks で Git イベントをトリガーに自動実行、Skills で定型作業をカプセル化、MCP で外部サービスと連携。開発フロー全体をエージェントが担います。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Level 1 ===== -->
+  <section class="section" id="level1">
+    <div class="section-header">
+      <div class="section-num">1</div>
+      <div class="section-title-wrap">
+        <div class="section-label">Level 1</div>
+        <div class="section-title">基本的な自律実行 — 非対話モードと権限の自動承認</div>
+      </div>
+    </div>
+
+    <p style="color:var(--text-muted); margin-bottom:1.5rem; font-size:0.9rem;">自律実行の第一歩は、Claude Code を非対話形式で実行し、都度の承認作業をなくすことです。</p>
+
+    <!-- 1-1 -->
+    <div class="content-card">
+      <h3>1-1. 非対話モード（Headlessモード）の活用</h3>
+      <p><code>claude -p "&lt;プロンプト&gt;"</code> のように <code>-p</code>（または <code>--print</code>）フラグを付けて実行することで、対話なしにタスクを実行し、結果を出力する非対話モードが使えます。これにより、シェルスクリプトや CI/CD パイプラインへの組み込みが容易になります。</p>
+      <div style="position:relative;">
+        <pre><code># テストスイートを実行し、失敗箇所を自動修正
+claude -p "Run the test suite and fix any failures" \
+  --allowedTools "Bash,Read,Edit"
+
+# 構造化 JSON 出力でセッション ID も取得
+claude -p "Summarize this project" --output-format json
+
+# 前の会話を継続
+claude -p "Now focus on the database queries" --continue</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">コピー</button>
+      </div>
+    </div>
+
+    <!-- 1-2 -->
+    <div class="content-card">
+      <h3>1-2. 権限の自動承認による完全自動化</h3>
+      <p>非対話モードだけでは、ファイル操作やコマンド実行のたびに承認を求められ、処理が中断してしまいます。これを回避し、完全な自律実行を実現するには、権限の自動承認が必要です。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>フラグ</th>
+              <th>動作</th>
+              <th>安全性</th>
+              <th>推奨される使い方</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>--allowedTools</code></td>
+              <td>指定したツール（<code>Read</code>, <code>Edit</code>, <code>Bash</code> など）のみを自動承認</td>
+              <td><span class="badge badge-safe">✓ 比較的安全</span></td>
+              <td>自律実行の第一歩として推奨。<code>Bash(git diff *)</code> のようにコマンドをプレフィックスで絞り込むとより安全</td>
+            </tr>
+            <tr>
+              <td><code>--dangerously-skip-permissions</code></td>
+              <td><strong>すべての</strong>権限要求を自動承認</td>
+              <td><span class="badge badge-danger">⚠ 高リスク</span></td>
+              <td>必ず Docker コンテナや VM 内で使用すること。ホスト環境での使用は意図しないファイル変更のリスクあり</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout-danger">
+        <span class="callout-icon">⚠️</span>
+        <div class="callout-body">
+          <strong>重要：</strong> <code>--dangerously-skip-permissions</code> を使う場合は、必ず <strong>Docker コンテナや仮想マシン（VM）内</strong>で実行してください。ホスト環境で実行すると、エージェントが意図しないシステムファイルを変更する可能性があります。フラグ名が示す通り、意図しないファイルの変更やコマンド実行のリスクが伴います。
+        </div>
+      </div>
+    </div>
+
+    <!-- 1-3 -->
+    <div class="content-card">
+      <h3>1-3. <code>CLAUDE.md</code> によるエージェントの事前設定</h3>
+      <p>プロジェクトのルートディレクトリに <code>CLAUDE.md</code> というファイルを作成しておくと、Claude Code はセッション開始時に必ずそのファイルを読み込みます。ここに、プロジェクト固有のルール、コーディング規約、よく使うコマンドなどを記述しておくことで、エージェントの挙動を事前に定義し、プロンプトを簡潔に保つことができます。</p>
+      <div style="position:relative;">
+        <pre><code># CLAUDE.md の記述例
+
+## Workflow
+- Run tests after every file change: `npm test`
+- Use `npm run lint` to check code style before committing.
+- Always create a PR after completing a feature.
+
+## Code Style
+- Use TypeScript (strict mode).
+- Keep functions under 40 lines.
+- Write JSDoc for all exported functions.
+
+## Important
+- NEVER modify files in /config/production/ without explicit instruction.
+- Prefer functional components over class components in React.</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">コピー</button>
+      </div>
+      <div class="callout callout-info">
+        <span class="callout-icon">💡</span>
+        <div class="callout-body">
+          <strong>Tips：</strong> CLAUDE.md は短く保つことが重要です。「この行を削除したら Claude が間違いを犯すか？」と自問し、NO なら削除してください。長すぎると重要な指示が無視されます。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Level 2 ===== -->
+  <section class="section" id="level2">
+    <div class="section-header">
+      <div class="section-num green">2</div>
+      <div class="section-title-wrap">
+        <div class="section-label">Level 2</div>
+        <div class="section-title">マルチエージェントによるタスクの分業と並列化</div>
+      </div>
+    </div>
+
+    <p style="color:var(--text-muted); margin-bottom:1.5rem; font-size:0.9rem;">複雑な開発プロジェクトでは、単一のエージェントがすべてのタスクを順次処理するのは非効率です。複数のエージェントがチームとして協調し、タスクを分業・並列化する「マルチエージェント」のアプローチが有効になります。</p>
+
+    <!-- 2-1 -->
+    <div class="content-card">
+      <h3>2-1. Agent Teams のコンセプト</h3>
+      <p>Claude Code の「Agent Teams」機能は、このマルチエージェントの考え方を具現化したものです。一般的に、以下のような役割分担でチームを構成します。</p>
+      <ul style="list-style:none; padding:0; margin:0.75rem 0;">
+        <li style="padding:0.4rem 0 0.4rem 1.25rem; position:relative; font-size:0.9rem; color:var(--text-muted);">
+          <span style="position:absolute;left:0;color:var(--accent);">●</span>
+          <strong style="color:var(--text);">オーケストレーター（Orchestrator）/ マネージャーエージェント：</strong>司令塔として、プロジェクト全体の要件を分析し、タスクを分解・整理して、各ワーカーエージェントに指示を出します。
+        </li>
+        <li style="padding:0.4rem 0 0.4rem 1.25rem; position:relative; font-size:0.9rem; color:var(--text-muted);">
+          <span style="position:absolute;left:0;color:var(--green);">●</span>
+          <strong style="color:var(--text);">ワーカー（Worker）/ 専門家エージェント：</strong>特定のタスク（コード生成、テスト、デバッグ、ドキュメント作成など）を専門に担当します。
+        </li>
+      </ul>
+
+      <div class="arch-box">
+        <div class="arch-title">典型的なマルチエージェント構成</div>
+        <div class="arch-row">
+          <div class="arch-node type-orch">
+            <div class="arch-node-label">Orchestrator</div>
+            <div class="arch-node-name">🎯 Maestro Agent</div>
+            <div class="arch-node-desc">要件分析・タスク分解・指示出し</div>
+          </div>
+        </div>
+        <div class="arch-row"><div class="arch-arrow">↓</div></div>
+        <div class="arch-row">
+          <div class="arch-node type-db">
+            <div class="arch-node-label">Task Store</div>
+            <div class="arch-node-name">🗄️ SQLite / JSON</div>
+            <div class="arch-node-desc">タスクキュー・依存関係グラフ</div>
+          </div>
+        </div>
+        <div class="arch-row"><div class="arch-arrow">↓</div></div>
+        <div class="arch-workers">
+          <div class="arch-node type-worker">
+            <div class="arch-node-label">Worker</div>
+            <div class="arch-node-name">💻 実装エージェント</div>
+          </div>
+          <div class="arch-node type-worker">
+            <div class="arch-node-label">Worker</div>
+            <div class="arch-node-name">🧪 テストエージェント</div>
+          </div>
+          <div class="arch-node type-worker">
+            <div class="arch-node-label">Worker</div>
+            <div class="arch-node-name">📝 ドキュメントエージェント</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2-2 -->
+    <div class="content-card">
+      <h3>2-2. 実装パターンとツール</h3>
+
+      <h4>パターン A：階層型エージェント・アーキテクチャ</h4>
+      <p>Note の記事で紹介されていた「24時間稼働開発エージェント」は、このパターンに分類できます。タスク管理、コード生成、品質管理、テスト実行といった明確な役割を持つエージェントを階層的に組み合わせることで、自律的な開発サイクルを構築します。</p>
+
+      <h4>パターン B：コミュニティ発のオーケストレーションツール（AutoForge）</h4>
+      <p>YouTube で紹介されていた <strong>AutoForge</strong> というツールは、マルチエージェント開発をより具体的に実現する優れた例です。</p>
+
+      <div class="callout callout-info">
+        <span class="callout-icon">🔧</span>
+        <div class="callout-body">
+          <strong>AutoForge のアーキテクチャ：</strong><br>
+          1. <strong>Maestro Agent（オーケストレーター）</strong>がユーザーの要求を解釈します。<br>
+          2. <strong>Initializer Agent</strong> が仕様を基に、実装すべき機能のリストとその依存関係を定義し、SQLite データベースにタスクとして保存します。<br>
+          3. 複数の <strong>Coding Agents</strong> が、依存関係を考慮しながら、データベースからタスクを取得して並行して機能開発を進めます。<br>
+          4. 進捗はカンバンボードや依存関係グラフとして可視化されます。
+        </div>
+      </div>
+
+      <div style="position:relative;">
+        <pre><code># AutoForge のインストールと起動
+npm install -g autoforge-ai
+autoforge
+
+# Web UI がブラウザで起動し、Claude と対話しながら
+# プロジェクト仕様・機能リストを定義できます</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">コピー</button>
+      </div>
+
+      <div class="callout callout-success">
+        <span class="callout-icon">✅</span>
+        <div class="callout-body">
+          <strong>AutoForge の特徴：</strong> カンバンボード形式で進捗を可視化。依存関係を考慮した並列実行。Claude 以外のモデル（Ollama 経由のローカルモデルなど）にも対応。回帰テストエージェントも内蔵。
+        </div>
+      </div>
+    </div>
+
+    <!-- 2-3 -->
+    <div class="content-card">
+      <h3>2-3. 自己修正ループ（Self-Correction Loop）の実装</h3>
+      <p>自律開発の核心は、エージェントが生成したコードに対して自動でテストを実行し、失敗した場合はその結果（エラーログやスタックトレース）を自ら分析してコードを修正する、というサイクルを構築することです。</p>
+      <div style="position:relative;">
+        <pre><code># 自己修正ループのシンプルな実装例
+claude -p "
+  1. Implement the feature described in TASK.md
+  2. Run the test suite with: npm test
+  3. If tests fail, analyze the error output and fix the code
+  4. Repeat steps 2-3 until all tests pass
+  5. Commit the changes with a descriptive message
+" --allowedTools "Bash,Read,Edit,Write"</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">コピー</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Level 3 ===== -->
+  <section class="section" id="level3">
+    <div class="section-header">
+      <div class="section-num purple">3</div>
+      <div class="section-title-wrap">
+        <div class="section-label">Level 3</div>
+        <div class="section-title">継続的な自律開発を実現する高度なテクニック</div>
+      </div>
+    </div>
+
+    <p style="color:var(--text-muted); margin-bottom:1.5rem; font-size:0.9rem;">さらに高度な自律化を実現するために、Claude Code が提供する拡張機能を活用します。</p>
+
+    <div class="content-card">
+      <h3>🪝 Hooks — イベント駆動の自動実行</h3>
+      <p><code>pre-commit</code> や <code>post-merge</code> といった Git のイベントをトリガーに、特定のタスク（ドキュメント生成、コードレビューなど）をエージェントに自動実行させることができます。これにより、開発ワークフローへの深い統合が可能になります。</p>
+    </div>
+
+    <div class="content-card">
+      <h3>🎯 Skills — 定型タスクのカプセル化</h3>
+      <p>再利用したい一連の処理やプロンプトを「スキル」として定義し、カプセル化できます。例えば、「新しい React コンポーネントを作成し、テストファイルも同時に生成する」といった定型作業をスキルとして登録しておくことで、ワンコマンドで呼び出せるようになります。</p>
+    </div>
+
+    <div class="content-card">
+      <h3>🔌 MCP（Model Context Protocol）— 外部サービスとの連携</h3>
+      <p>外部の API やデータベース、サービスと連携するための仕組みです。これにより、エージェントは外部情報にアクセスしたり、他のシステム（Slack、Jira、社内 API など）を操作したりと、その能力を大幅に拡張できます。</p>
+    </div>
+
+    <div class="content-card">
+      <h3>⚙️ CI/CD パイプライン統合 — GitHub Actions での例</h3>
+      <p>GitHub Actions や GitLab CI/CD にエージェントを組み込みます。PR 作成時に変更サマリーを自動生成、マージ後にドキュメントを自動更新、といった処理を実現できます。</p>
+      <div style="position:relative;">
+        <pre><code># .github/workflows/claude-review.yml
+name: Claude Code Auto Review
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Claude Code Review
+        run: |
+          gh pr diff "${{ github.event.pull_request.number }}" | \
+          claude -p \
+            --append-system-prompt "You are a senior engineer. Review for bugs, security issues, and style violations. Be concise." \
+            --output-format json | jq -r '.result' > review.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file review.md
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">コピー</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Roadmap ===== -->
+  <section class="section" id="roadmap">
+    <div class="section-header">
+      <div class="section-num orange">5</div>
+      <div class="section-title-wrap">
+        <div class="section-label">Best Practices</div>
+        <div class="section-title">推奨するベストプラクティスと実践ロードマップ</div>
+      </div>
+    </div>
+
+    <p style="color:var(--text-muted); margin-bottom:1.5rem; font-size:0.9rem;">これまでの調査結果を踏まえ、Claude Code による自律開発環境を段階的に構築するためのロードマップを提案します。リスクを管理しながら、最終的に「人間が寝ている間に開発が進む」という理想的な自律開発環境を構築することが可能となるでしょう。</p>
+
+    <div class="content-card">
+      <div class="roadmap">
+        <div class="roadmap-step">
+          <div class="roadmap-dot"></div>
+          <div class="roadmap-step-tag tag-step1">ステップ1 — 短期</div>
+          <h3>基盤構築：確認なしで動かす</h3>
+          <ul>
+            <li>安全なコンテナ環境（Docker など）を構築します。</li>
+            <li>まずは簡単なスクリプトから、<code>claude -p</code> と <code>--allowedTools</code> フラグを使った非対話実行に慣れます。</li>
+            <li>担当するプロジェクトに <code>CLAUDE.md</code> ファイルを作成し、基本的な規約やビルド・テスト方法を記述して、エージェントの挙動を安定させます。</li>
+          </ul>
+        </div>
+        <div class="roadmap-step">
+          <div class="roadmap-dot"></div>
+          <div class="roadmap-step-tag tag-step2">ステップ2 — 中期</div>
+          <h3>マルチエージェント化：並列で動かす</h3>
+          <ul>
+            <li>比較的小規模なプロジェクトで、Agent Teams の導入を試みます。「要件定義エージェント」「実装エージェント」「テストエージェント」といったシンプルな役割分担から始めます。</li>
+            <li><code>AutoForge</code> のようなツールを参考に、タスク管理の仕組み（例：JSON ファイルや SQLite データベース）を導入し、エージェント間の連携を確立します。</li>
+          </ul>
+        </div>
+        <div class="roadmap-step">
+          <div class="roadmap-dot"></div>
+          <div class="roadmap-step-tag tag-step3">ステップ3 — 長期</div>
+          <h3>ワークフローへの統合と高度化</h3>
+          <ul>
+            <li>Hooks を活用して、CI/CD パイプライン（GitHub Actions, GitLab CI/CD など）にエージェントを組み込みます。例えば、「プルリクエスト作成時に、変更内容のサマリーを自動生成する」といった処理を自動化します。</li>
+            <li>定型的な開発タスクを積極的に Skills として登録し、チーム全体の生産性を向上させます。</li>
+            <li>MCP を介して社内の API やツールと連携させ、よりプロジェクトに特化した高度なタスクの自動化を目指します。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Resources ===== -->
+  <section class="section" id="resources">
+    <div class="section-header">
+      <div class="section-num" style="background:#6e7681;">📚</div>
+      <div class="section-title-wrap">
+        <div class="section-label">References</div>
+        <div class="section-title">参考資料・情報源</div>
+      </div>
+    </div>
+
+    <p style="color:var(--text-muted); margin-bottom:1.25rem; font-size:0.9rem;">このガイドの作成にあたって参照した、信頼性の高い情報源です。</p>
+
+    <div class="resource-grid">
+      <a href="https://code.claude.com/docs/en/headless" target="_blank" class="resource-card">
+        <div class="resource-icon">📄</div>
+        <div>
+          <div class="resource-source">公式ドキュメント [1]</div>
+          <div class="resource-title">Run Claude Code programmatically</div>
+          <div class="resource-desc">非対話モード・Agent SDK の公式ガイド</div>
+        </div>
+      </a>
+      <a href="https://www.reddit.com/r/ClaudeCode/comments/1r6xof9/" target="_blank" class="resource-card">
+        <div class="resource-icon">💬</div>
+        <div>
+          <div class="resource-source">Reddit — r/ClaudeCode [2]</div>
+          <div class="resource-title">How to skip permissions in Claude Code</div>
+          <div class="resource-desc">--dangerously-skip-permissions の安全な使い方についてのコミュニティ議論</div>
+        </div>
+      </a>
+      <a href="https://code.claude.com/docs/en/best-practices" target="_blank" class="resource-card">
+        <div class="resource-icon">📄</div>
+        <div>
+          <div class="resource-source">公式ドキュメント [3]</div>
+          <div class="resource-title">Best Practices for Claude Code</div>
+          <div class="resource-desc">CLAUDE.md・Skills・Hooks の公式ベストプラクティス</div>
+        </div>
+      </a>
+      <a href="https://www.youtube.com/watch?v=oC3F2SFaF9w" target="_blank" class="resource-card">
+        <div class="resource-icon">▶️</div>
+        <div>
+          <div class="resource-source">YouTube [4]</div>
+          <div class="resource-title">Claude Code's Agent Teams Are Insane</div>
+          <div class="resource-desc">Agent Teams 機能の詳細解説と実践デモ（2026年2月27日）</div>
+        </div>
+      </a>
+      <a href="https://note.com/re_birth_ai/n/n1e8c29f6d86b" target="_blank" class="resource-card">
+        <div class="resource-icon">📝</div>
+        <div>
+          <div class="resource-source">Note — Re-BIRTH株式会社 [5]</div>
+          <div class="resource-title">24時間稼働開発エージェントを構築する実装ガイド</div>
+          <div class="resource-desc">タスク管理・コード生成・品質管理の統合アーキテクチャ（2026年2月28日）</div>
+        </div>
+      </a>
+      <a href="https://www.youtube.com/watch?v=nKiPOxDpcJY" target="_blank" class="resource-card">
+        <div class="resource-icon">▶️</div>
+        <div>
+          <div class="resource-source">YouTube — Leon van Zyl [6]</div>
+          <div class="resource-title">This Agent Team Builds 100s of Features While You Sleep</div>
+          <div class="resource-desc">AutoForge を使った並列エージェント開発の実演（2026年2月5日）</div>
+        </div>
+      </a>
+      <a href="https://qiita.com/nogataka/items/eb51b0d250a9d1061e51" target="_blank" class="resource-card">
+        <div class="resource-icon">📝</div>
+        <div>
+          <div class="resource-source">Qiita — nogataka [7]</div>
+          <div class="resource-title">【完全版】Claude Code 活用ガイド</div>
+          <div class="resource-desc">CLAUDE.md / Skills / Subagents / Hooks / MCP の日本語解説（2025年12月15日）</div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+</div><!-- /main -->
+
+<!-- ===== Footer ===== -->
+<footer>
+  <p>Claude Code 自律エージェント構築ガイド — 2026年3月版</p>
+  <p>情報源：Anthropic 公式ドキュメント / Qiita / Zenn / Note / YouTube / Reddit / GitHub を横断調査してまとめました。</p>
+</footer>
+
+<script>
+  function copyCode(btn) {
+    const pre = btn.closest('pre');
+    const code = pre.querySelector('code').innerText;
+    navigator.clipboard.writeText(code).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = '✓ コピー済み';
+      btn.style.background = '#1a7f37';
+      btn.style.color = '#fff';
+      btn.style.borderColor = '#1a7f37';
+      setTimeout(() => {
+        btn.textContent = orig;
+        btn.style.background = '';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+      }, 2000);
+    });
+  }
+
+  // スクロール時のナビゲーションハイライト
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('nav a[href^="#"]');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        navLinks.forEach(link => {
+          const isActive = link.getAttribute('href') === '#' + entry.target.id;
+          link.style.color = isActive ? 'var(--accent)' : '';
+          link.style.borderBottomColor = isActive ? 'var(--accent)' : '';
+        });
+      }
+    });
+  }, { rootMargin: '-56px 0px -60% 0px' });
+  sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
